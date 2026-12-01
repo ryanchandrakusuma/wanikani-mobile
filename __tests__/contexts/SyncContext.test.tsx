@@ -5,11 +5,11 @@ import { WKApiError } from "../../src/api/client";
 import { useAuth } from "../../src/contexts/AuthContext";
 import { getDatabase } from "../../src/db/database";
 import { claimForUser, upsert } from "../../src/db/repository";
-import { FOREGROUND_SYNC_INTERVAL_MS, SyncProvider, useSync } from "../../src/contexts/SyncContext";
+import { FOREGROUND_SYNC_INTERVAL_MS, RETRY_DELAYS_MS, SyncProvider, useSync } from "../../src/contexts/SyncContext";
 import { syncAll, type SyncOptions } from "../../src/sync/syncEngine";
 import { flushOutbox } from "../../src/outbox/sender";
 import { prefetchRadicalImages } from "../../src/subjects/radicalImages";
-import { subject } from "../helpers/fixtures";
+import { assignment, subject } from "../helpers/fixtures";
 import { createMigratedTestDb } from "../helpers/testDb";
 
 jest.mock("../../src/contexts/AuthContext", () => ({ useAuth: jest.fn() }));
@@ -220,6 +220,130 @@ it("counts unsent outbox items", async () => {
   await waitFor(() => expect(result.current.counts).not.toBeNull());
 
   expect(await result.current.pendingOutboxCount()).toBe(1);
+});
+
+describe("waiting results", () => {
+  const queueOne = () =>
+    db.runAsync("INSERT INTO outbox (kind, payload, created_at) VALUES ('review', '{\"assignment_id\":1}', 'now')", []);
+  const sendAll = async () => {
+    await db.runAsync("DELETE FROM outbox", []);
+    return { sent: 1, dropped: 0, pending: 0 };
+  };
+  const advance = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
+
+  beforeEach(() => {
+    jest.useFakeTimers({ doNotFake: ["nextTick", "setImmediate"] });
+    mockSyncAll.mockRejectedValue(new WKApiError("No connection", "network"));
+    mockFlush.mockResolvedValue({ sent: 0, dropped: 0, pending: 1 });
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it("exposes how many results are waiting", async () => {
+    signedInAs("user-a");
+    await queueOne();
+
+    const { result } = await renderHook(() => useSync(), { wrapper });
+
+    await waitFor(() => expect(result.current.pendingCount).toBe(1));
+  });
+
+  it("retries after 1, 2, 4… minutes while offline, and stops once everything is sent", async () => {
+    signedInAs("user-a");
+    await queueOne();
+    const { result } = await renderHook(() => useSync(), { wrapper });
+    await waitFor(() => expect(result.current.phase).toBe("error"));
+    expect(mockSyncAll).toHaveBeenCalledTimes(1);
+
+    await advance(RETRY_DELAYS_MS[0] - 1);
+    expect(mockSyncAll).toHaveBeenCalledTimes(1);
+    await advance(1);
+    expect(mockSyncAll).toHaveBeenCalledTimes(2);
+
+    await advance(RETRY_DELAYS_MS[1] - 1);
+    expect(mockSyncAll).toHaveBeenCalledTimes(2);
+    await advance(1);
+    expect(mockSyncAll).toHaveBeenCalledTimes(3);
+
+    // back online on the next try
+    mockFlush.mockImplementation(sendAll);
+    mockSyncAll.mockResolvedValue({} as never);
+    await advance(RETRY_DELAYS_MS[2]);
+    expect(mockSyncAll).toHaveBeenCalledTimes(4);
+    await waitFor(() => expect(result.current.pendingCount).toBe(0));
+
+    await advance(RETRY_DELAYS_MS.at(-1)! * 3);
+    expect(mockSyncAll).toHaveBeenCalledTimes(4);
+  });
+
+  it("waits at most the longest delay between tries", async () => {
+    signedInAs("user-a");
+    await queueOne();
+    const { result } = await renderHook(() => useSync(), { wrapper });
+    await waitFor(() => expect(result.current.phase).toBe("error"));
+
+    for (const ms of RETRY_DELAYS_MS) await advance(ms);
+    expect(mockSyncAll).toHaveBeenCalledTimes(1 + RETRY_DELAYS_MS.length);
+    await advance(RETRY_DELAYS_MS.at(-1)!);
+    expect(mockSyncAll).toHaveBeenCalledTimes(2 + RETRY_DELAYS_MS.length);
+  });
+
+  it("starts again from 1 minute after a manual sync", async () => {
+    signedInAs("user-a");
+    await queueOne();
+    const { result } = await renderHook(() => useSync(), { wrapper });
+    await waitFor(() => expect(result.current.phase).toBe("error"));
+    await advance(RETRY_DELAYS_MS[0]);
+    await advance(RETRY_DELAYS_MS[1]); // next wait would be 4 minutes
+    expect(mockSyncAll).toHaveBeenCalledTimes(3);
+
+    await act(() => result.current.sync()); // pull to refresh
+    expect(mockSyncAll).toHaveBeenCalledTimes(4);
+    await advance(RETRY_DELAYS_MS[0]);
+    expect(mockSyncAll).toHaveBeenCalledTimes(5);
+  });
+
+  it("pauses while the app is in the background", async () => {
+    signedInAs("user-a");
+    let onChange!: (state: string) => void;
+    jest.spyOn(AppState, "addEventListener").mockImplementation((_type, handler) => {
+      onChange = handler as (state: string) => void;
+      return { remove: jest.fn() } as never;
+    });
+    await queueOne();
+    const { result } = await renderHook(() => useSync(), { wrapper });
+    await waitFor(() => expect(result.current.phase).toBe("error"));
+
+    await act(async () => onChange("background"));
+    await advance(RETRY_DELAYS_MS.at(-1)! * 2);
+    expect(mockSyncAll).toHaveBeenCalledTimes(1);
+
+    await act(async () => onChange("active")); // coming back syncs right away
+    expect(mockSyncAll).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not retry when nothing is waiting", async () => {
+    signedInAs("user-a");
+    const { result } = await renderHook(() => useSync(), { wrapper });
+    await waitFor(() => expect(result.current.phase).toBe("error"));
+
+    await advance(RETRY_DELAYS_MS.at(-1)! * 2);
+    expect(mockSyncAll).toHaveBeenCalledTimes(1);
+  });
+});
+
+it("lists skipped items until dismissed", async () => {
+  signedInAs("user-a");
+  await upsert.subjects(db, [subject(1, { characters: "大" })]);
+  await upsert.assignments(db, [assignment(1)]);
+  await db.runAsync(
+    "INSERT INTO skipped_log (kind, assignment_id, reason, created_at, skipped_at) VALUES ('review', 1, 'refused', 'x', 'x')", [],
+  );
+
+  const { result } = await renderHook(() => useSync(), { wrapper });
+  await waitFor(() => expect(result.current.skipped.map((s) => s.label)).toEqual(["大"]));
+
+  await act(() => result.current.dismissSkipped());
+  expect(result.current.skipped).toEqual([]);
 });
 
 it("throws a clear error outside SyncProvider", async () => {
