@@ -15,6 +15,9 @@ export const questionColors = {
   reading: "#BF360C",
 } as const;
 
+/** Fill for the review screen's Wrap up button. */
+export const wrapUpColor = "#455A64";
+
 const light = {
   background: "#F6F7FB",
   surface: "#FFFFFF",
