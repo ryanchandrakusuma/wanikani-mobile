@@ -8,6 +8,13 @@ export const itemColors = {
   vocabulary: "#AA00FF",
 } as const;
 
+// Quiz prompt bars: one colour per question type, the same in light and
+// dark mode, and away from the item-type colours above.
+export const questionColors = {
+  meaning: "#00796B",
+  reading: "#BF360C",
+} as const;
+
 const light = {
   background: "#F6F7FB",
   surface: "#FFFFFF",
