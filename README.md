@@ -35,7 +35,7 @@ src/auth/         token storage (secure store)
 src/components/   shared UI (Panel, Row, SubjectGlyph, Mnemonic, AudioButton, SessionParts, ComingSoon)
 src/db/           SQLite schema (versioned migrations), queries, lessons, reviews, settings
 src/lessons/      lesson tabs per item type, batches of 5, lesson view
-src/outbox/       sends finished lessons and reviews to WaniKani (queued offline)
+src/outbox/       sends finished lessons and reviews to WaniKani (queued offline), logs skipped ones
 src/quiz/         answer checking (typos, synonyms, kana) and quiz queue
 src/reviews/      review session (10 items in play, wrap up), stage maths, item info
 src/subjects/     typed subject model, mnemonic markup, offline radical images
@@ -52,7 +52,7 @@ __tests__/    unit tests, mirroring src/ (db/sync tests use a real in-memory SQL
 2. ✅ Local database (SQLite) and sync
 3. ✅ Home screen: lesson/review to-do list, 24h forecast, tabs, daily lesson limit
 4. ✅ Lesson window: batches of 5, required quiz, daily limit with "Do more anyway", sent to WaniKani
-5. Review window
+5. ✅ Review window: random order, 10 items in play, wrap up, item info, sent to WaniKani
 6. Offline outbox sync and conflict handling
 7. Local notifications
 8. Dashboard: item spread, review forecast, daily history
