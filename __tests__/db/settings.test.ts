@@ -21,12 +21,13 @@ describe("daily lesson limit", () => {
     expect(await getDailyLessonLimit(db)).toBe(30);
   });
 
-  it("keeps the limit inside 5–100", async () => {
+  it("keeps the limit inside 5–999", async () => {
     const db = await createMigratedTestDb();
 
     expect(await setDailyLessonLimit(db, 0)).toBe(5);
-    expect(await setDailyLessonLimit(db, 500)).toBe(100);
-    expect(await getDailyLessonLimit(db)).toBe(100);
+    expect(await setDailyLessonLimit(db, 500)).toBe(500);
+    expect(await setDailyLessonLimit(db, 5000)).toBe(999);
+    expect(await getDailyLessonLimit(db)).toBe(999);
   });
 
   it.each([

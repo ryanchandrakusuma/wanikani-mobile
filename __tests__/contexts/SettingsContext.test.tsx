@@ -39,7 +39,7 @@ it("saves a new limit to the database", async () => {
   expect(await getDailyLessonLimit(db)).toBe(20);
 });
 
-it("clamps values outside 5–100", async () => {
+it("clamps values outside 5–999", async () => {
   const { result } = await renderHook(() => useSettings(), { wrapper });
 
   await act(() => result.current.setDailyLessonLimit(0));
