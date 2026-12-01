@@ -131,7 +131,7 @@ export async function getLastFullSync(db: Db, resources: readonly SyncResource[]
 
 const DATA_TABLES = [
   "sync_state", "subjects", "assignments", "study_materials", "review_statistics",
-  "level_progressions", "srs_systems", "activity_log", "outbox",
+  "level_progressions", "srs_systems", "activity_log", "outbox", "skipped_log",
 ] as const;
 
 export async function wipeAllData(db: Db) {
