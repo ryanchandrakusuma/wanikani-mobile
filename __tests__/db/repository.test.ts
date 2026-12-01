@@ -146,12 +146,16 @@ describe("claimForUser", () => {
     await upsert.assignments(db, [assignment(1)]);
     await saveSyncState(db, "subjects", "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z");
     await db.runAsync("INSERT INTO outbox (kind, payload, created_at) VALUES ('review', '{}', 'now')", []);
+    await db.runAsync(
+      "INSERT INTO skipped_log (kind, reason, created_at, skipped_at) VALUES ('review', 'refused', 'now', 'now')", [],
+    );
 
     expect(await claimForUser(db, "user-b")).toBe(true);
 
     expect(await getStoredCounts(db)).toMatchObject({ subjects: 0, assignments: 0 });
     expect(await getUpdatedAfter(db, "subjects")).toBeNull();
     expect(await countPendingOutbox(db)).toBe(0);
+    expect(await db.getFirstAsync("SELECT COUNT(*) AS n FROM skipped_log", [])).toEqual({ n: 0 });
     expect(await claimForUser(db, "user-b")).toBe(false); // now owned by B
   });
 });
