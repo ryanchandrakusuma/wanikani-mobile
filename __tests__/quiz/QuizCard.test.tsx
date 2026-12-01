@@ -1,5 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import { QuizCard } from "../../src/quiz/QuizCard";
+import { questionColors } from "../../src/theme";
 import type { Subject } from "../../src/subjects/model";
 
 jest.mock("expo-image", () => ({ Image: () => null }));
@@ -20,6 +22,19 @@ const big: Subject = {
 const meaningInput = () => screen.getByLabelText("Meaning answer");
 const readingInput = () => screen.getByLabelText("Reading answer");
 const check = () => fireEvent.press(screen.getByRole("button", { name: "Check" }));
+
+describe("prompt bar", () => {
+  const promptBg = () => StyleSheet.flatten(screen.getByTestId("quiz-prompt").props.style).backgroundColor;
+
+  it("uses a different colour for meaning and reading", async () => {
+    const view = await render(<QuizCard subject={big} kind="meaning" synonyms={[]} onDone={jest.fn()} />);
+    expect(promptBg()).toBe(questionColors.meaning);
+
+    await view.rerender(<QuizCard key="r" subject={big} kind="reading" synonyms={[]} onDone={jest.fn()} />);
+    expect(promptBg()).toBe(questionColors.reading);
+    expect(questionColors.meaning).not.toBe(questionColors.reading);
+  });
+});
 
 describe("meaning question", () => {
   it("shows the prompt and accepts a correct answer", async () => {
