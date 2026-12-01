@@ -158,6 +158,7 @@ describe("sync", () => {
     setup({ lastSyncedAt: new Date(Date.now() - 5 * 60_000).toISOString() });
     await render(<Settings />);
 
+    expect(screen.getByText("Last sync")).toBeTruthy();
     expect(screen.getByTestId("sync-status")).toHaveTextContent("Synced 5 min ago");
     await fireEvent.press(screen.getByRole("button", { name: "Sync now" }));
     expect(mockSync).toHaveBeenCalledTimes(1);
