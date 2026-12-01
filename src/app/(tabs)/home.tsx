@@ -7,8 +7,9 @@ import { Panel } from "../../components/Panel";
 import type { ForecastHour } from "../../db/queries";
 import { useSettings } from "../../contexts/SettingsContext";
 import { useSync } from "../../contexts/SyncContext";
+import type { SkippedItem } from "../../outbox/skipped";
 import { syncLabel } from "../../sync/syncLabel";
-import { itemColors, radius, spacing, useTheme } from "../../theme";
+import { itemColors, radius, spacing, subjectColor, useTheme } from "../../theme";
 import { useTodo } from "../../todo/useTodo";
 import { formatCount } from "../../utils/format";
 import { formatClock, formatIn } from "../../utils/time";
@@ -17,7 +18,7 @@ import { formatClock, formatIn } from "../../utils/time";
 export default function Home() {
   const theme = useTheme();
   const { user, refreshUser } = useAuth();
-  const { phase, progress, lastSyncedAt, error, sync } = useSync();
+  const { phase, progress, lastSyncedAt, error, sync, pendingCount, skipped, dismissSkipped } = useSync();
   const { dailyLessonLimit } = useSettings();
   const { todo, refresh } = useTodo();
   const [refreshing, setRefreshing] = useState(false);
@@ -64,6 +65,8 @@ export default function Home() {
           </View>
         )}
 
+        {skipped.length > 0 && <SkippedNotice items={skipped} onDismiss={() => void dismissSkipped()} />}
+
         <View style={styles.cards}>
           <TodoCard
             title="Lessons"
@@ -84,6 +87,12 @@ export default function Home() {
             testID="reviews-card"
           />
         </View>
+
+        {pendingCount > 0 && (
+          <Text style={[styles.pending, { color: theme.textMuted }]} testID="pending">
+            {`${pendingCount} result${pendingCount === 1 ? "" : "s"} waiting to send to WaniKani`}
+          </Text>
+        )}
 
         <Text style={[styles.next, { color: theme.text }]} testID="next-review">
           {nextReview
@@ -106,6 +115,51 @@ export default function Home() {
         </Text>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+/** Results WaniKani never got, with their characters, until the user taps ✕. */
+function SkippedNotice({ items, onDismiss }: { items: SkippedItem[]; onDismiss: () => void }) {
+  const theme = useTheme();
+  const gaveUp = items.filter((i) => i.reason === "gave_up").length;
+  const refused = items.length - gaveUp;
+  return (
+    <View style={[styles.banner, styles.skipped, { borderColor: theme.danger, backgroundColor: theme.surface }]} testID="skipped">
+      <View style={styles.skippedHeader}>
+        <Text style={[styles.skippedTitle, { color: theme.text }]} accessibilityRole="header">
+          {`${items.length} item${items.length === 1 ? "" : "s"} skipped`}
+        </Text>
+        <Pressable
+          onPress={onDismiss}
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss skipped items"
+          hitSlop={12}
+          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+        >
+          <Text style={{ color: theme.textMuted, fontSize: 18 }}>✕</Text>
+        </Pressable>
+      </View>
+      {refused > 0 && (
+        <Text style={{ color: theme.textMuted, fontSize: 14 }}>
+          {`${refused === items.length ? "Already" : `${refused} already`} done on the website or another device, so WaniKani kept its own result.`}
+        </Text>
+      )}
+      {gaveUp > 0 && (
+        <Text style={{ color: theme.textMuted, fontSize: 14 }}>
+          {`${gaveUp} couldn't be sent after repeated WaniKani errors.`}
+        </Text>
+      )}
+      <View style={styles.chips}>
+        {items.map((i) => (
+          <View
+            key={i.id}
+            style={[styles.chip, { backgroundColor: i.object ? subjectColor(i.object) : theme.textMuted }]}
+          >
+            <Text style={styles.chipText}>{i.label}</Text>
+          </View>
+        ))}
+      </View>
+    </View>
   );
 }
 
@@ -174,6 +228,13 @@ const styles = StyleSheet.create({
   name: { fontSize: 30, fontWeight: "700" },
   level: { fontSize: 15, fontWeight: "600", paddingBottom: 6 },
   banner: { borderWidth: 1, borderRadius: radius.md, padding: spacing.md },
+  skipped: { gap: spacing.sm },
+  skippedHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  skippedTitle: { fontSize: 16, fontWeight: "700" },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
+  chip: { borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: 4 },
+  chipText: { color: "#FFFFFF", fontSize: 18, fontWeight: "500" },
+  pending: { fontSize: 14, textAlign: "center" },
   cards: { flexDirection: "row", gap: spacing.md },
   card: { flex: 1, borderWidth: 1, borderRadius: radius.md, padding: spacing.md, gap: spacing.xs },
   cardTitle: { fontSize: 15, fontWeight: "600" },
