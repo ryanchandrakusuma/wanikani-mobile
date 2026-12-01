@@ -167,6 +167,56 @@ describe("sync line", () => {
   });
 });
 
+describe("waiting and skipped results", () => {
+  const item = (id: number, label: string, reason: "refused" | "gave_up" = "refused") =>
+    ({ id, kind: "review" as const, reason, label, object: "kanji" as const });
+
+  it("says how many results are waiting to send, only when there are some", async () => {
+    setup({}, { sync: { pendingCount: 3 } });
+    await render(<Home />);
+    expect(screen.getByTestId("pending")).toHaveTextContent("3 results waiting to send to WaniKani");
+
+    setup({}, { sync: { pendingCount: 0 } });
+    await render(<Home />);
+    expect(screen.queryByTestId("pending")).toBeNull();
+  });
+
+  it("lists skipped items with their characters", async () => {
+    setup({}, { sync: { skipped: [item(1, "大"), item(2, "口")] } });
+    await render(<Home />);
+
+    const notice = within(screen.getByTestId("skipped"));
+    expect(notice.getByText("2 items skipped")).toBeTruthy();
+    expect(notice.getByText("Already done on the website or another device, so WaniKani kept its own result.")).toBeTruthy();
+    expect(notice.getByText("大")).toBeTruthy();
+    expect(notice.getByText("口")).toBeTruthy();
+  });
+
+  it("explains items given up after repeated errors", async () => {
+    setup({}, { sync: { skipped: [item(1, "大"), item(2, "口", "gave_up")] } });
+    await render(<Home />);
+
+    const notice = within(screen.getByTestId("skipped"));
+    expect(notice.getByText("1 already done on the website or another device, so WaniKani kept its own result.")).toBeTruthy();
+    expect(notice.getByText("1 couldn't be sent after repeated WaniKani errors.")).toBeTruthy();
+  });
+
+  it("dismisses the notice with ✕", async () => {
+    const dismissSkipped = jest.fn();
+    setup({}, { sync: { skipped: [item(1, "大")], dismissSkipped } });
+    await render(<Home />);
+
+    await fireEvent.press(screen.getByRole("button", { name: "Dismiss skipped items" }));
+    expect(dismissSkipped).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows no notice when nothing was skipped", async () => {
+    setup({});
+    await render(<Home />);
+    expect(screen.queryByTestId("skipped")).toBeNull();
+  });
+});
+
 it("renders before the to-do list has loaded", async () => {
   setup(null);
   await render(<Home />);
