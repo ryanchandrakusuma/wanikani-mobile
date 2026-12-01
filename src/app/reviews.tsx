@@ -16,7 +16,7 @@ import {
   answerReview, createReviewSession, isSessionOver, reviewProgress, wrapUp, type FinishedReview, type ReviewSession,
 } from "../reviews/reviewSession";
 import { hasReading, primaryMeaning } from "../subjects/model";
-import { spacing, useTheme } from "../theme";
+import { spacing, useTheme, wrapUpColor } from "../theme";
 
 type Phase =
   | { name: "loading" }
@@ -167,7 +167,7 @@ export default function Reviews() {
                   {`Wrapping up: finishing the ${phase.session.active.length} item${phase.session.active.length === 1 ? "" : "s"} you started.`}
                 </Text>
               ) : (
-                <Button label="Wrap up" onPress={() => setPhase({ ...phase, session: wrapUp(phase.session) })} secondary />
+                <Button label="Wrap up" onPress={() => setPhase({ ...phase, session: wrapUp(phase.session) })} color={wrapUpColor} />
               )}
             </ScrollView>
           );
