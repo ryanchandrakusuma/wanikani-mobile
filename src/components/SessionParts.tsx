@@ -37,10 +37,13 @@ export function Message({ title, body, children }: { title: string; body: string
   );
 }
 
-export function Button({ label, onPress, secondary, disabled, flex }: {
+export function Button({ label, onPress, secondary, disabled, flex, color }: {
   label: string; onPress: () => void; secondary?: boolean; disabled?: boolean; flex?: boolean;
+  /** Solid fill with white text, instead of the primary colour or the `secondary` outline. */
+  color?: string;
 }) {
   const theme = useTheme();
+  const outline = secondary && !color;
   return (
     <Pressable
       onPress={onPress}
@@ -50,13 +53,13 @@ export function Button({ label, onPress, secondary, disabled, flex }: {
       style={({ pressed }) => [
         styles.button,
         flex && { flex: 1 },
-        secondary
+        outline
           ? { borderWidth: 1, borderColor: theme.border }
-          : { backgroundColor: theme.primary },
+          : { backgroundColor: color ?? theme.primary },
         { opacity: disabled ? 0.4 : pressed ? 0.8 : 1 },
       ]}
     >
-      <Text style={{ color: secondary ? theme.text : theme.onPrimary, fontWeight: "700", fontSize: 16 }}>{label}</Text>
+      <Text style={{ color: outline ? theme.text : theme.onPrimary, fontWeight: "700", fontSize: 16 }}>{label}</Text>
     </Pressable>
   );
 }
