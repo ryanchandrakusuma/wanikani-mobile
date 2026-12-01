@@ -2,11 +2,19 @@ import { createReview, getAssignment, startAssignment, WKApiError, type ReviewPa
 import type { WKAssignment, WKCollectionItem, WKReviewStatistic } from "../api/types";
 import { upsert } from "../db/repository";
 import type { Db } from "../db/types";
+import { recordSkipped } from "./skipped";
+
+/** A result that gets this many server errors in a row is given up on, so it stops blocking the rest. */
+export const MAX_SERVER_ATTEMPTS = 10;
 
 export interface FlushResult {
   /** Accepted by WaniKani. */
   sent: number;
-  /** Refused by WaniKani (e.g. already done on the website); the server's version is kept. */
+  /**
+   * Will never be sent: refused by WaniKani (e.g. already done on the website)
+   * or given up after repeated server errors. Logged in skipped_log; the
+   * server's version of the item is kept.
+   */
   dropped: number;
   /** Still waiting (offline, or not handled yet). */
   pending: number;
@@ -16,6 +24,8 @@ interface OutboxRow {
   id: number;
   kind: "start_assignment" | "review";
   payload: string;
+  created_at: string;
+  attempts: number;
 }
 
 async function countPending(db: Db) {
@@ -26,12 +36,14 @@ async function countPending(db: Db) {
  * Sends queued results to WaniKani, oldest first.
  * - success → remove from the outbox and store the server's updated assignment
  *   (and, for reviews, the updated review statistics)
- * - refused (4xx) → remove, and take the server's version of that assignment
- * - offline / server trouble → stop; everything stays queued for the next sync
+ * - refused (4xx) → remove, log it as skipped, and take the server's version of that assignment
+ * - server error (5xx) → stop and count the attempt; after MAX_SERVER_ATTEMPTS it is
+ *   given up like a refusal, so one broken item can't block the queue forever
+ * - offline / rate limited → stop without counting; everything stays queued for the next sync
  * - token rejected (401) → thrown, so the caller can sign out
  */
 export async function flushOutbox(db: Db, token: string): Promise<FlushResult> {
-  const rows = await db.getAllAsync<OutboxRow>("SELECT id, kind, payload FROM outbox ORDER BY id", []);
+  const rows = await db.getAllAsync<OutboxRow>("SELECT id, kind, payload, created_at, attempts FROM outbox ORDER BY id", []);
   let sent = 0;
   let dropped = 0;
 
@@ -49,17 +61,25 @@ export async function flushOutbox(db: Db, token: string): Promise<FlushResult> {
     } catch (e) {
       if (!(e instanceof WKApiError) || e.kind === "unauthorized") throw e;
 
-      if (e.kind === "client") {
-        await db.runAsync("DELETE FROM outbox WHERE id = ?", [row.id]);
+      const gaveUp = e.kind === "server" && row.attempts + 1 >= MAX_SERVER_ATTEMPTS;
+      if (e.kind === "client" || gaveUp) {
+        await db.withTransactionAsync(async () => {
+          await db.runAsync("DELETE FROM outbox WHERE id = ?", [row.id]);
+          await recordSkipped(db, {
+            kind: row.kind, assignmentId, reason: gaveUp ? "gave_up" : "refused",
+            error: e.message, createdAt: row.created_at,
+          });
+        });
         dropped++;
         await refreshAssignment(db, token, assignmentId);
         continue;
       }
 
-      // network, server error or rate limit: keep it and try again later
+      // Keep it and try again later. Only server errors count towards giving up:
+      // being offline or rate limited says nothing about this particular item.
       await db.runAsync(
-        "UPDATE outbox SET attempts = attempts + 1, last_error = ? WHERE id = ?",
-        [e.message, row.id],
+        "UPDATE outbox SET attempts = attempts + ?, last_error = ? WHERE id = ?",
+        [e.kind === "server" ? 1 : 0, e.message, row.id],
       );
       break;
     }
