@@ -63,7 +63,7 @@ describe("daily lesson limit", () => {
     setup({}, 15);
     await render(<Settings />);
 
-    expect(screen.getByTestId("daily-lesson-limit")).toHaveTextContent("15");
+    expect(screen.getByTestId("daily-lesson-limit")).toHaveDisplayValue("15");
     expect(screen.getByText(/Default is 15/)).toBeTruthy();
   });
 
@@ -84,10 +84,72 @@ describe("daily lesson limit", () => {
     expect(decrease()).toBeDisabled();
     expect(increase()).toBeEnabled();
 
-    setup({}, 100);
+    setup({}, 999);
     await rerender(<Settings />);
     expect(increase()).toBeDisabled();
     expect(decrease()).toBeEnabled();
+  });
+
+  describe("typing", () => {
+    const input = () => screen.getByLabelText("Daily lesson limit");
+    const type = async (text: string) => {
+      await fireEvent.changeText(input(), text);
+      await fireEvent(input(), "endEditing");
+    };
+
+    it("saves a typed limit when editing ends, including above 100", async () => {
+      setup({}, 15);
+      await render(<Settings />);
+
+      await type("17");
+      expect(mockSetLimit).toHaveBeenLastCalledWith(17);
+      await type("250");
+      expect(mockSetLimit).toHaveBeenLastCalledWith(250);
+    });
+
+    it("raises a too-low value to the minimum", async () => {
+      setup({}, 15);
+      await render(<Settings />);
+
+      await type("2");
+      expect(mockSetLimit).toHaveBeenLastCalledWith(5);
+      expect(input()).toHaveDisplayValue("5");
+    });
+
+    it("keeps only digits and allows at most 3", async () => {
+      setup({}, 15);
+      await render(<Settings />);
+
+      await fireEvent.changeText(input(), "2a0");
+      expect(input()).toHaveDisplayValue("20");
+      expect(input().props.maxLength).toBe(3);
+    });
+
+    it("restores the old value when left empty, without saving", async () => {
+      setup({}, 15);
+      await render(<Settings />);
+
+      await type("");
+      expect(input()).toHaveDisplayValue("15");
+      expect(mockSetLimit).not.toHaveBeenCalled();
+    });
+
+    it("doesn't save when the value didn't change", async () => {
+      setup({}, 15);
+      await render(<Settings />);
+
+      await type("15");
+      expect(mockSetLimit).not.toHaveBeenCalled();
+    });
+
+    it("shows the new value after − / +", async () => {
+      setup({}, 15);
+      const { rerender } = await render(<Settings />);
+
+      setup({}, 20); // what the context holds after + was saved
+      await rerender(<Settings />);
+      expect(input()).toHaveDisplayValue("20");
+    });
   });
 });
 
