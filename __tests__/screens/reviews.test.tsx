@@ -1,10 +1,11 @@
-import { Alert } from "react-native";
+import { Alert, StyleSheet } from "react-native";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
 import Reviews from "../../src/app/reviews";
 import { getDatabase } from "../../src/db/database";
 import { upsert } from "../../src/db/repository";
 import { useSync } from "../../src/contexts/SyncContext";
+import { wrapUpColor } from "../../src/theme";
 import { assignment, subject } from "../helpers/fixtures";
 import { createMigratedTestDb } from "../helpers/testDb";
 
@@ -114,6 +115,8 @@ it("wraps up: finishes only the item on screen, then offers the rest", async () 
   await render(<Reviews />);
   await screen.findByText("0 done · 3 left");
 
+  const wrapStyle = StyleSheet.flatten(screen.getByRole("button", { name: "Wrap up" }).props.style);
+  expect(wrapStyle.backgroundColor).toBe(wrapUpColor);
   await press("Wrap up");
   expect(screen.getByText("0 done · 1 left")).toBeTruthy();
   expect(screen.getByText("Wrapping up: finishing the 1 item you started.")).toBeTruthy();
