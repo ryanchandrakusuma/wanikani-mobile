@@ -29,7 +29,8 @@ function setup(todo: Partial<Todo> | null, opts: { limit?: number; vacation?: bo
   } as unknown as ReturnType<typeof useAuth>);
   jest.mocked(useSync).mockReturnValue({
     phase: "idle", progress: null, lastSyncedAt: null, error: null, counts: null,
-    sync: jest.fn(), pendingOutboxCount: jest.fn(), ...opts.sync,
+    sync: jest.fn(), pendingOutboxCount: jest.fn(), pendingCount: 0, skipped: [], dismissSkipped: jest.fn(),
+    ...opts.sync,
   });
   jest.mocked(useSettings).mockReturnValue({ dailyLessonLimit: opts.limit ?? 15, setDailyLessonLimit: jest.fn() });
   jest.mocked(useTodo).mockReturnValue({

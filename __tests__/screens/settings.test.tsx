@@ -32,7 +32,8 @@ function setup(sync: Partial<SyncValue> = {}, limit = 15) {
   } as unknown as ReturnType<typeof useAuth>);
   jest.mocked(useSync).mockReturnValue({
     phase: "idle", progress: null, lastSyncedAt: null, error: null, counts: null,
-    sync: mockSync, pendingOutboxCount: mockPending, ...sync,
+    sync: mockSync, pendingOutboxCount: mockPending, pendingCount: 0, skipped: [], dismissSkipped: jest.fn(),
+    ...sync,
   });
   jest.mocked(useSettings).mockReturnValue({ dailyLessonLimit: limit, setDailyLessonLimit: mockSetLimit });
 }
