@@ -1,10 +1,12 @@
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { useAuth } from "../../contexts/AuthContext";
 import { Panel, Row } from "../../components/Panel";
 import {
-  DAILY_LESSON_LIMIT_STEP, DEFAULT_DAILY_LESSON_LIMIT, MAX_DAILY_LESSON_LIMIT, MIN_DAILY_LESSON_LIMIT,
+  clampDailyLessonLimit, DAILY_LESSON_LIMIT_STEP, DEFAULT_DAILY_LESSON_LIMIT, MAX_DAILY_LESSON_LIMIT,
+  MIN_DAILY_LESSON_LIMIT,
 } from "../../db/settings";
 import { useSettings } from "../../contexts/SettingsContext";
 import { useSync } from "../../contexts/SyncContext";
@@ -62,9 +64,7 @@ export default function Settings() {
                 disabled={dailyLessonLimit <= MIN_DAILY_LESSON_LIMIT}
                 onPress={() => setDailyLessonLimit(dailyLessonLimit - DAILY_LESSON_LIMIT_STEP)}
               />
-              <Text style={[styles.stepValue, { color: theme.text }]} testID="daily-lesson-limit">
-                {dailyLessonLimit}
-              </Text>
+              <LimitInput key={dailyLessonLimit} value={dailyLessonLimit} onCommit={setDailyLessonLimit} />
               <StepButton
                 label="+"
                 accessibilityLabel="Increase daily lesson limit"
@@ -121,6 +121,42 @@ export default function Settings() {
   );
 }
 
+/**
+ * The limit as a typeable number. Saved when editing ends (Done or tapping
+ * away); out-of-range values are corrected, an empty box restores the old one.
+ * Re-mounted (via `key`) whenever the saved value changes, e.g. from − / +.
+ */
+function LimitInput({ value, onCommit }: { value: number; onCommit: (n: number) => void }) {
+  const theme = useTheme();
+  const [text, setText] = useState(String(value));
+
+  const commit = () => {
+    const typed = parseInt(text, 10);
+    if (Number.isNaN(typed)) {
+      setText(String(value));
+      return;
+    }
+    const next = clampDailyLessonLimit(typed);
+    setText(String(next));
+    if (next !== value) onCommit(next);
+  };
+
+  return (
+    <TextInput
+      value={text}
+      onChangeText={(t) => setText(t.replace(/[^0-9]/g, ""))}
+      onEndEditing={commit}
+      keyboardType="number-pad"
+      returnKeyType="done"
+      maxLength={String(MAX_DAILY_LESSON_LIMIT).length}
+      selectTextOnFocus
+      accessibilityLabel="Daily lesson limit"
+      testID="daily-lesson-limit"
+      style={[styles.stepValue, styles.limitInput, { color: theme.text, borderColor: theme.border }]}
+    />
+  );
+}
+
 function StepButton({ label, accessibilityLabel, disabled, onPress }: {
   label: string; accessibilityLabel: string; disabled: boolean; onPress: () => void;
 }) {
@@ -154,6 +190,7 @@ const styles = StyleSheet.create({
     width: 40, height: 40, borderWidth: 1, borderRadius: radius.sm, alignItems: "center", justifyContent: "center",
   },
   stepValue: { fontSize: 18, fontWeight: "700", minWidth: 36, textAlign: "center" },
+  limitInput: { minWidth: 60, height: 40, borderWidth: 1, borderRadius: radius.sm, paddingVertical: 0, paddingHorizontal: spacing.sm },
   syncRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   secondaryButton: {
     borderWidth: 1, borderRadius: radius.sm, paddingVertical: 10, alignItems: "center", minHeight: 44, justifyContent: "center",
