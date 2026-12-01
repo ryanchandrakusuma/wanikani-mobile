@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { toKana } from "wanakana";
 import { SubjectGlyph } from "../components/SubjectGlyph";
 import { SUBJECT_LABEL, type Subject } from "../subjects/model";
-import { radius, spacing, useTheme } from "../theme";
+import { questionColors, radius, spacing, useTheme } from "../theme";
 import { checkMeaning, checkReading, type CheckResult } from "./answerCheck";
 import type { QuestionKind } from "./quizQueue";
 
@@ -52,14 +52,11 @@ export function QuizCard({ subject, kind, synonyms, onDone, info }: Props) {
   };
 
   const borderColor = !result ? theme.border : result.verdict === "correct" ? theme.success : theme.danger;
-  const promptBg = isReading ? "#2E3140" : theme.highlight;
-  const promptFg = isReading ? "#FFFFFF" : theme.text;
-
   return (
     <View style={styles.card}>
       <SubjectGlyph subject={subject} />
-      <View style={[styles.prompt, { backgroundColor: promptBg }]}>
-        <Text style={{ color: promptFg, fontWeight: "700", fontSize: 16 }}>
+      <View testID="quiz-prompt" style={[styles.prompt, { backgroundColor: questionColors[kind] }]}>
+        <Text style={{ color: "#FFFFFF", fontWeight: "700", fontSize: 16 }}>
           {`${SUBJECT_LABEL[subject.object]} ${isReading ? "Reading" : "Meaning"}`}
         </Text>
       </View>
