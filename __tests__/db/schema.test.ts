@@ -3,7 +3,7 @@ import { createTestDb } from "../helpers/testDb";
 
 const EXPECTED_TABLES = [
   "activity_log", "assignments", "level_progressions", "meta", "outbox", "review_statistics",
-  "settings", "srs_systems", "study_materials", "subjects", "sync_state",
+  "settings", "skipped_log", "srs_systems", "study_materials", "subjects", "sync_state",
 ];
 
 describe("upgrading an existing database", () => {
@@ -34,6 +34,18 @@ describe("upgrading an existing database", () => {
     expect(await db.getAllAsync("SELECT kind, assignment_id FROM outbox", [])).toEqual([
       { kind: "review", assignment_id: null },
     ]);
+  });
+
+  it("upgrades v3 to v4, keeping the outbox and adding an empty skipped log", async () => {
+    const db = createTestDb();
+    for (const sql of MIGRATIONS.slice(0, 3)) await db.execAsync(sql);
+    await db.execAsync("PRAGMA user_version = 3");
+    await db.runAsync("INSERT INTO outbox (kind, payload, created_at, assignment_id) VALUES ('review', '{}', 'now', 7)", []);
+
+    await migrate(db);
+
+    expect(await db.getFirstAsync("SELECT COUNT(*) AS n FROM outbox", [])).toEqual({ n: 1 });
+    expect(await db.getFirstAsync("SELECT COUNT(*) AS n FROM skipped_log", [])).toEqual({ n: 0 });
   });
 });
 
