@@ -2,7 +2,8 @@ import { createReview, getAssignment, startAssignment, WKApiError } from "../../
 import { completeLessons, getLessonQueue } from "../../src/db/lessons";
 import { completeReview, getReviewQueue } from "../../src/db/reviews";
 import { getUpdatedAfter, saveSyncState, upsert } from "../../src/db/repository";
-import { flushOutbox } from "../../src/outbox/sender";
+import { flushOutbox, MAX_SERVER_ATTEMPTS } from "../../src/outbox/sender";
+import { getSkippedItems } from "../../src/outbox/skipped";
 import { assignment, subject } from "../helpers/fixtures";
 import { createMigratedTestDb } from "../helpers/testDb";
 
@@ -65,7 +66,7 @@ it("keeps everything queued when offline, and stops trying after the first failu
 
   expect(mockStart).toHaveBeenCalledTimes(1);
   expect(await db.getFirstAsync("SELECT attempts, last_error FROM outbox ORDER BY id LIMIT 1", []))
-    .toEqual({ attempts: 1, last_error: "No connection" });
+    .toEqual({ attempts: 0, last_error: "No connection" }); // being offline doesn't count
   // local progress is kept
   expect(await db.getFirstAsync("SELECT srs_stage FROM assignments WHERE id = 1", [])).toEqual({ srs_stage: 1 });
 });
@@ -190,6 +191,61 @@ describe("reviews", () => {
 
     expect(await flushOutbox(db, "tok")).toEqual({ sent: 0, dropped: 0, pending: 1 });
     expect(await db.getFirstAsync("SELECT srs_stage FROM assignments WHERE id = 1", [])).toEqual({ srs_stage: 4 });
+  });
+});
+
+describe("skipped items", () => {
+  const skippedRows = (db: TestDb) =>
+    db.getAllAsync("SELECT kind, assignment_id, reason, error, created_at FROM skipped_log", []);
+
+  it("logs a refused lesson as skipped", async () => {
+    const db = await createMigratedTestDb();
+    await finishLessons(db, [1]);
+    mockStart.mockRejectedValue(new WKApiError("Already started", "client", 422));
+    mockGet.mockResolvedValue(serverVersion(1, 2));
+
+    await flushOutbox(db, "tok");
+
+    expect(await skippedRows(db)).toEqual([{
+      kind: "start_assignment", assignment_id: 1, reason: "refused", error: "Already started", created_at: NOW.toISOString(),
+    }]);
+    expect(await getSkippedItems(db)).toEqual([
+      { id: 1, kind: "start_assignment", reason: "refused", label: "一", object: "kanji" },
+    ]);
+  });
+
+  it("counts server errors and gives up after the limit, then sends the rest", async () => {
+    const db = await createMigratedTestDb();
+    await finishLessons(db, [1, 2]);
+    await db.runAsync("UPDATE outbox SET attempts = ? WHERE assignment_id = 1", [MAX_SERVER_ATTEMPTS - 2]);
+    mockStart.mockImplementation(async (_t, id) => {
+      if (id === 1) throw new WKApiError("Server error", "server", 500);
+      return serverVersion(id);
+    });
+    mockGet.mockResolvedValue(serverVersion(1, 0));
+
+    // one below the limit: still queued, nothing behind it is sent
+    expect(await flushOutbox(db, "tok")).toEqual({ sent: 0, dropped: 0, pending: 2 });
+    expect(await db.getFirstAsync("SELECT attempts FROM outbox WHERE assignment_id = 1", []))
+      .toEqual({ attempts: MAX_SERVER_ATTEMPTS - 1 });
+
+    // reaching the limit: given up and logged, the next item goes through
+    expect(await flushOutbox(db, "tok")).toEqual({ sent: 1, dropped: 1, pending: 0 });
+    expect(await skippedRows(db)).toMatchObject([{ assignment_id: 1, reason: "gave_up", error: "Server error" }]);
+  });
+
+  it("never gives up because of being offline or rate limited", async () => {
+    const db = await createMigratedTestDb();
+    await finishLessons(db, [1]);
+    await db.runAsync("UPDATE outbox SET attempts = ?", [MAX_SERVER_ATTEMPTS - 1]);
+
+    mockStart.mockRejectedValueOnce(new WKApiError("No connection", "network"));
+    expect(await flushOutbox(db, "tok")).toEqual({ sent: 0, dropped: 0, pending: 1 });
+    mockStart.mockRejectedValueOnce(new WKApiError("Slow down", "rate_limited", 429));
+    expect(await flushOutbox(db, "tok")).toEqual({ sent: 0, dropped: 0, pending: 1 });
+
+    expect(await db.getFirstAsync("SELECT attempts FROM outbox", [])).toEqual({ attempts: MAX_SERVER_ATTEMPTS - 1 });
+    expect(await skippedRows(db)).toEqual([]);
   });
 });
 
