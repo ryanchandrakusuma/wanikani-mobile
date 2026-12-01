@@ -78,7 +78,7 @@ export default function Settings() {
           </Text>
         </Panel>
 
-        <Panel title="Sync">
+        <Panel title="Last sync">
           <View style={styles.syncRow} accessibilityLiveRegion="polite">
             {syncing && <ActivityIndicator size="small" color={theme.primary} />}
             <Text
