@@ -3,7 +3,7 @@ import type { Db } from "./types";
 /** WaniKani's own default daily lesson limit. */
 export const DEFAULT_DAILY_LESSON_LIMIT = 15;
 export const MIN_DAILY_LESSON_LIMIT = 5;
-export const MAX_DAILY_LESSON_LIMIT = 100;
+export const MAX_DAILY_LESSON_LIMIT = 999;
 export const DAILY_LESSON_LIMIT_STEP = 5;
 
 const KEY = "daily_lesson_limit";
