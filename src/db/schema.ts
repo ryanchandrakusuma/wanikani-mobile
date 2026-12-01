@@ -120,6 +120,21 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE outbox ADD COLUMN assignment_id INTEGER;
   CREATE INDEX outbox_assignment ON outbox(assignment_id);
   `,
+
+  // v4 — Step 6: results WaniKani refused (done elsewhere) or that kept
+  // failing, so Home can say "X items skipped" until the user dismisses it.
+  `
+  CREATE TABLE skipped_log (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind           TEXT NOT NULL CHECK (kind IN ('start_assignment', 'review')),
+    assignment_id  INTEGER,
+    reason         TEXT NOT NULL CHECK (reason IN ('refused', 'gave_up')),
+    error          TEXT,
+    created_at     TEXT NOT NULL,
+    skipped_at     TEXT NOT NULL,
+    dismissed      INTEGER NOT NULL DEFAULT 0
+  );
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
