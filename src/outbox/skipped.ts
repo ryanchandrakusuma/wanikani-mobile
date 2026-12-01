@@ -1,4 +1,5 @@
 import type { Db } from "../db/types";
+import type { SubjectObject } from "../subjects/model";
 
 export type SkipReason = "refused" | "gave_up";
 
@@ -8,7 +9,8 @@ export interface SkippedItem {
   reason: SkipReason;
   /** What to show: the item's characters, or its name for image-only radicals. */
   label: string;
-  object: string | null;
+  /** Item type, for its colour; null if the item isn't stored locally. */
+  object: SubjectObject | null;
 }
 
 /** Remembers a result that will never reach WaniKani, so Home can tell the user. */
@@ -31,7 +33,7 @@ export async function recordSkipped(db: Db, item: {
 export async function getSkippedItems(db: Db): Promise<SkippedItem[]> {
   const rows = await db.getAllAsync<{
     id: number; kind: SkippedItem["kind"]; reason: SkipReason;
-    characters: string | null; slug: string | null; object: string | null;
+    characters: string | null; slug: string | null; object: SubjectObject | null;
   }>(
     `SELECT k.id, k.kind, k.reason, s.characters, json_extract(s.data, '$.slug') AS slug, s.object
        FROM skipped_log k
