@@ -234,3 +234,11 @@ describe("disconnect account", () => {
     await waitFor(() => expect(alert.mock.calls[0][1]).toContain("1 result hasn't been sent"));
   });
 });
+
+it("shows the reminders panel", async () => {
+  setup();
+  await render(<Settings />);
+
+  expect(screen.getByText("Reminders")).toBeTruthy();
+  expect(screen.getByLabelText("New reviews unlocked")).toBeTruthy();
+});
