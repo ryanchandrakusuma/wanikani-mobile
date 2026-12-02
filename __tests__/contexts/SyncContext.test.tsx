@@ -9,6 +9,7 @@ import { FOREGROUND_SYNC_INTERVAL_MS, RETRY_DELAYS_MS, SyncProvider, useSync } f
 import { syncAll, type SyncOptions } from "../../src/sync/syncEngine";
 import { flushOutbox } from "../../src/outbox/sender";
 import { prefetchRadicalImages } from "../../src/subjects/radicalImages";
+import { rescheduleReminders } from "../../src/notifications/reschedule";
 import { assignment, subject } from "../helpers/fixtures";
 import { createMigratedTestDb } from "../helpers/testDb";
 
@@ -20,7 +21,9 @@ jest.mock("../../src/sync/syncEngine", () => ({
 }));
 jest.mock("../../src/outbox/sender", () => ({ flushOutbox: jest.fn() }));
 jest.mock("../../src/subjects/radicalImages", () => ({ prefetchRadicalImages: jest.fn() }));
+jest.mock("../../src/notifications/reschedule", () => ({ rescheduleReminders: jest.fn() }));
 
+const mockReschedule = jest.mocked(rescheduleReminders);
 const mockUseAuth = jest.mocked(useAuth);
 const mockSyncAll = jest.mocked(syncAll);
 const mockFlush = jest.mocked(flushOutbox);
@@ -46,6 +49,30 @@ beforeEach(async () => {
   mockFlush.mockReset().mockResolvedValue({ sent: 0, dropped: 0, pending: 0 });
   mockSignOut.mockReset().mockResolvedValue(undefined);
   mockPrefetch.mockReset().mockResolvedValue(undefined);
+  mockReschedule.mockReset().mockResolvedValue({ status: "off" });
+});
+
+it("reschedules reminders after every sync, even a failed one", async () => {
+  signedInAs("user-a");
+  const { result } = await renderHook(() => useSync(), { wrapper });
+  await waitFor(() => expect(result.current.phase).toBe("idle"));
+  expect(mockReschedule).toHaveBeenCalledWith(db);
+
+  mockReschedule.mockClear();
+  mockSyncAll.mockRejectedValueOnce(new WKApiError("No connection", "network"));
+  await act(() => result.current.sync());
+  expect(result.current.phase).toBe("error");
+  expect(mockReschedule).toHaveBeenCalledTimes(1);
+});
+
+it("keeps syncing when rescheduling reminders fails", async () => {
+  signedInAs("user-a");
+  mockReschedule.mockRejectedValue(new Error("native module missing"));
+
+  const { result } = await renderHook(() => useSync(), { wrapper });
+
+  await waitFor(() => expect(result.current.phase).toBe("idle"));
+  expect(result.current.error).toBeNull();
 });
 
 it("sends queued results before downloading", async () => {
