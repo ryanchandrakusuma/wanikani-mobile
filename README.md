@@ -37,6 +37,7 @@ src/db/           SQLite schema (versioned migrations), queries, lessons, review
 src/lessons/      lesson tabs per item type, batches of 5, lesson view
 src/outbox/       sends finished lessons and reviews to WaniKani (queued offline), logs skipped ones
 src/quiz/         answer checking (typos, synonyms, kana) and quiz queue
+src/notifications/ reminder planning (pure) and rescheduling after every sync
 src/reviews/      review session (10 items in play, wrap up), stage maths, item info
 src/subjects/     typed subject model, mnemonic markup, offline radical images
 src/sync/         downloads WaniKani data into SQLite (incremental via updated_after)
