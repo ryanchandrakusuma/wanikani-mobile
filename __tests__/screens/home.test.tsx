@@ -5,6 +5,7 @@ import { useAuth } from "../../src/contexts/AuthContext";
 import { useSettings } from "../../src/contexts/SettingsContext";
 import { useSync } from "../../src/contexts/SyncContext";
 import { useTodo, type Todo } from "../../src/todo/useTodo";
+import { mockSettings } from "../helpers/settings";
 
 jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
 jest.mock("react-native-safe-area-context", () => {
@@ -32,7 +33,7 @@ function setup(todo: Partial<Todo> | null, opts: { limit?: number; vacation?: bo
     sync: jest.fn(), pendingOutboxCount: jest.fn(), pendingCount: 0, skipped: [], dismissSkipped: jest.fn(),
     ...opts.sync,
   });
-  jest.mocked(useSettings).mockReturnValue({ dailyLessonLimit: opts.limit ?? 15, setDailyLessonLimit: jest.fn() });
+  jest.mocked(useSettings).mockReturnValue(mockSettings({ dailyLessonLimit: opts.limit ?? 15 }));
   jest.mocked(useTodo).mockReturnValue({
     todo: todo && {
       lessonsAvailable: 0, lessonsStartedToday: 0, reviewsAvailable: 0, nextReviewAt: null, forecast: [],

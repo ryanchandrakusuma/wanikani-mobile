@@ -5,6 +5,7 @@ import Settings from "../../src/app/(tabs)/settings";
 import { useAuth } from "../../src/contexts/AuthContext";
 import { useSettings } from "../../src/contexts/SettingsContext";
 import { useSync } from "../../src/contexts/SyncContext";
+import { mockSettings } from "../helpers/settings";
 
 jest.mock("expo-router", () => ({ router: { replace: jest.fn() } }));
 jest.mock("react-native-safe-area-context", () => {
@@ -35,7 +36,7 @@ function setup(sync: Partial<SyncValue> = {}, limit = 15) {
     sync: mockSync, pendingOutboxCount: mockPending, pendingCount: 0, skipped: [], dismissSkipped: jest.fn(),
     ...sync,
   });
-  jest.mocked(useSettings).mockReturnValue({ dailyLessonLimit: limit, setDailyLessonLimit: mockSetLimit });
+  jest.mocked(useSettings).mockReturnValue(mockSettings({ dailyLessonLimit: limit, setDailyLessonLimit: mockSetLimit }));
 }
 
 beforeEach(() => {

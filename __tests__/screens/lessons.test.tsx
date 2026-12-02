@@ -9,6 +9,7 @@ import { useSettings } from "../../src/contexts/SettingsContext";
 import { useSync } from "../../src/contexts/SyncContext";
 import { assignment, subject } from "../helpers/fixtures";
 import { createMigratedTestDb } from "../helpers/testDb";
+import { mockSettings } from "../helpers/settings";
 
 jest.mock("expo-router", () => ({ router: { back: jest.fn() } }));
 jest.mock("expo-crypto", () => ({ randomUUID: () => `uuid-${Math.random()}` }));
@@ -37,7 +38,7 @@ async function addRadical(id: number, meaning = "Ground", characters = "一") {
 }
 
 function setLimit(limit: number) {
-  jest.mocked(useSettings).mockReturnValue({ dailyLessonLimit: limit, setDailyLessonLimit: jest.fn() });
+  jest.mocked(useSettings).mockReturnValue(mockSettings({ dailyLessonLimit: limit }));
 }
 
 beforeEach(async () => {
