@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { useAuth } from "../../contexts/AuthContext";
 import { NumberStepper } from "../../components/NumberStepper";
 import { Panel, Row } from "../../components/Panel";
+import { RemindersPanel } from "../../components/RemindersPanel";
 import {
   DAILY_LESSON_LIMIT_STEP, DEFAULT_DAILY_LESSON_LIMIT, MAX_DAILY_LESSON_LIMIT, MIN_DAILY_LESSON_LIMIT,
 } from "../../db/settings";
@@ -70,6 +71,8 @@ export default function Settings() {
             {`Default is ${DEFAULT_DAILY_LESSON_LIMIT}. Lessons done on the WaniKani website count toward today's total.`}
           </Text>
         </Panel>
+
+        <RemindersPanel />
 
         <Panel title="Last sync">
           <View style={styles.syncRow} accessibilityLiveRegion="polite">
