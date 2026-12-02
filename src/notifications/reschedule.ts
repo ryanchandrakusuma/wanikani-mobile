@@ -1,4 +1,5 @@
 import * as Notifications from "expo-notifications";
+import { AndroidImportance } from "expo-notifications";
 import { Platform } from "react-native";
 import { getForecast, getTodoCounts } from "../db/queries";
 import { getDailyLessonLimit, getReminderSettings, type ReminderSettings } from "../db/settings";
@@ -55,7 +56,7 @@ export async function rescheduleReminders(db: Db, now: Date = new Date()): Promi
   if (Platform.OS === "android") {
     await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
       name: "Reminders",
-      importance: Notifications.AndroidImportance.DEFAULT,
+      importance: AndroidImportance.DEFAULT,
     });
   }
 
