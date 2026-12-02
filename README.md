@@ -55,7 +55,7 @@ __tests__/    unit tests, mirroring src/ (db/sync tests use a real in-memory SQL
 4. ✅ Lesson window: batches of 5, required quiz, daily limit with "Do more anyway", sent to WaniKani
 5. ✅ Review window: random order, 10 items in play, wrap up, item info, sent to WaniKani
 6. ✅ Offline outbox sync: skipped-items notice, waiting count, retry with back-off
-7. Local notifications
+7. Local notifications: new-review reminders (minimum pile, quiet hours), daily lesson reminder, daily review summary (built, phone check pending)
 8. Dashboard: item spread, review forecast, daily history
 9. Backup export/import (activity log + outbox, merges phone and iPad)
 10. iPad build via EAS
