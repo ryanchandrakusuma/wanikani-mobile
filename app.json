@@ -36,7 +36,8 @@
       "expo-secure-store",
       "expo-sqlite",
       "expo-audio",
-      "expo-notifications"
+      "expo-notifications",
+      "@react-native-community/datetimepicker"
     ],
     "experiments": {
       "typedRoutes": true,
