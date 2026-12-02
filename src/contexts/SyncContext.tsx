@@ -7,6 +7,7 @@ import {
   claimForUser, countPendingOutbox, getLastFullSync, getStoredCounts, type StoredCounts,
 } from "../db/repository";
 import type { Db } from "../db/types";
+import { rescheduleReminders } from "../notifications/reschedule";
 import { flushOutbox } from "../outbox/sender";
 import { dismissSkipped as dismissSkippedRows, getSkippedItems, type SkippedItem } from "../outbox/skipped";
 import { prefetchRadicalImages } from "../subjects/radicalImages";
@@ -112,6 +113,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       } finally {
         setProgress(null);
         await refreshLocal(db).catch(() => {});
+        // Reminders follow the local data, so they stay right even when offline.
+        void rescheduleReminders(db).catch(() => {});
         inFlight.current = null;
         setFinishedSyncs((n) => n + 1);
       }
